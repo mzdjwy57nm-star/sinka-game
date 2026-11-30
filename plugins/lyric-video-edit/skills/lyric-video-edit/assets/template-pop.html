@@ -6,7 +6,7 @@ html,body{margin:0;background:#000;width:1080px;height:1920px;overflow:hidden}
 svg#main{position:absolute;left:0;top:0;width:1080px;height:1920px}
 svg text{font-family:'Fira Sans','Inter',sans-serif}
 #cap{position:absolute;left:60px;top:1110px;width:960px;display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-start;
-  font-family:'Fira Sans','Inter',sans-serif;font-weight:900;color:#fff;text-transform:uppercase;line-height:1.08;gap:.06em .22em;letter-spacing:.01em}
+  font-family:'Fira Sans','Inter',sans-serif;font-weight:900;color:#fff;line-height:1.08;gap:.06em .22em;letter-spacing:.01em}
 #cap .w{display:inline-block;transform-origin:50% 60%;white-space:nowrap}
 #cap .p{display:inline-block;padding:0 .14em;border-radius:.08em}
 </style></head>
@@ -59,7 +59,8 @@ function renderAt(t){const i=lineAt(t),L=LINES[i],lt=t-L.st;
   // object: pop in, slide/blur out at the end
   const pin=backO(lt/.32),out=clamp((lt-(L.d-.16))/.16),ox=out*-620,bl=out*18+(1-clamp(lt/.15))*10;
   document.getElementById('obj').innerHTML=`<g transform="translate(${f(540+ox)} 700) scale(${f(pin*(1-out*.2))})" style="filter:blur(${f(bl)}px)" opacity="${f(clamp(lt/.1)*(1-out*.6))}">${L.draw(lt)}</g>`;
-  document.getElementById('ui').innerHTML=ui(t,i);
+  let sub='';if(L.ru){const ws0=L.ws?L.ws[0]:.12,u=clamp((lt-ws0-.1)/.25),sz=Math.min(60,1900/L.ru.length);sub=`<g opacity="${f(u*(1-out))}" transform="translate(${f(out*-500)} 0)">`+T(540,1110+capEl.offsetHeight+70,L.ru,sz,{w:700,fill:L.light?'#111':'#fff',op:.75})+`</g>`}
+  document.getElementById('ui').innerHTML=ui(t,i)+sub;
   capEl.style.color=L.light?'#111':'#fff';
   capEl.style.transform=`translateX(${f(out*-500)}px)`;capEl.style.filter=out>0?`blur(${f(out*14)}px)`:'none';
   capWords.forEach((w,j)=>{const ws=L.ws?L.ws[j]:.12+.11*j,u=(lt-ws)/.16;if(u<0){w.style.opacity=0;return}
