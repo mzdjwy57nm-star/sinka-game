@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Месть Грибка</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#1d1b2e;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#fff}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#ui{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none;font-weight:800;font-size:16px;text-shadow:0 2px 0 #0006}
+.overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(20,18,40,.82);text-align:center;padding:24px}
+.overlay h1{font-size:clamp(36px,9vw,64px);margin:0 0 10px;color:#ffd84a;text-shadow:0 4px 0 #b3361e}
+.overlay p{max-width:420px;line-height:1.5;color:#e4defc;margin:6px 0}
+.overlay button{margin-top:22px;padding:16px 40px;font-size:18px;font-weight:900;border:0;border-radius:16px;background:#e2462c;color:#fff;box-shadow:0 6px 0 #8e2414;cursor:pointer}
+.overlay button:active{transform:translateY(4px);box-shadow:0 2px 0 #8e2414}
+.hidden{display:none}
+#pad{position:fixed;bottom:18px;left:0;right:0;display:none;justify-content:space-between;padding:0 18px;pointer-events:none}
+#pad .grp{display:flex;gap:14px}
+#pad button{pointer-events:auto;width:74px;height:74px;border-radius:50%;border:0;background:rgba(255,255,255,.22);color:#fff;font-size:28px;font-weight:900;touch-action:none}
+#pad button.on{background:rgba(255,255,255,.45)}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui"><span id="hud-left"></span><span id="hud-right"></span></div>
+<div id="pad">
+  <div class="grp"><button id="bl">◀</button><button id="br">▶</button></div>
+  <div class="grp"><button id="bj">▲</button></div>
+</div>
+<div id="menu" class="overlay">
+  <h1>Месть Грибка</h1>
+  <p>Хватит героям прыгать на грибы! Теперь <b>ты</b> — Грибок, и это <b>ты</b> прыгаешь на героев.</p>
+  <p>Прыгай сверху на рыцарей-прыгунов, собирай споры и доберись до флага. Сбоку не подходи — дерутся!</p>
+  <p style="opacity:.75;font-size:14px">← → / A D — бег, Пробел / ↑ / W — прыжок</p>
+  <button id="start">ИГРАТЬ</button>
+</div>
+<div id="msg" class="overlay hidden">
+  <h1 id="msg-title"></h1>
+  <p id="msg-text"></p>
+  <button id="msg-btn"></button>
+</div>
+<script>
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const T = 40;               // tile size
+const GRAV = 0.55, JUMP = -11.5, SPEED = 4.2;
+let W, H, scale;
+function resize(){
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+  scale = (innerHeight * dpr) / (T * 14);
+  W = cv.width / scale; H = cv.height / scale;
+}
+addEventListener('resize', resize); resize();
+
+/* ---------- levels ----------
+  # ground   B brick   ? spore block   = floating platform
+  K knight   J jumping knight   S spore   F flag   P player start  ^ spikes */
+const LEVELS = [
+[
+"                                                                                                    ",
+"                                                                                                    ",
+"                                                                                                    ",
+"                                                                                                    ",
+"                                                                                                    ",
+"                         S S S                                                                      ",
+"                  ?    BB?BB                     ===             S S                                ",
+"                                                                ====                     S          ",
+"                                          ===                                          ===        F  ",
+"                                                          K                                         ",
+"  P            K           K     K               K      ====         K  K     J                     ",
+"######################   #########################  ##########   #######################   ##########",
+"######################   #########################  ##########   #######################   ##########",
+"######################   #########################  ##########   #######################   ##########",
+],
+[
+"                                                                                                                    ",
+"                                                                                                                    ",
+"                                                                                                                    ",
+"                                    S S S                                                                           ",
+"                                    =====                         ?  ?  ?                                           ",
+"              S S                                                                         S S S                     ",
+"            BB?BB          ===                    J                                     =======                     ",
+"                                         K              ====              K  J                                      ",
+"                      ===           ##  ===      ===           #                 ===                        S    F  ",
+"                                    ##                         ##                                      ===          ",
+"  P       K      K         J  K     ##     K   K       ^^^   K ###   K  J      K      ^^  J    K   K              ",
+"####################   ##############################################  ######################   ##################",
+"####################   ##############################################  ######################   ##################",
+"####################   ##############################################  ######################   ##################",
+],
+[
+"                                                                                                                                ",
+"                                                                                                                                ",
+"                                                                                                                                ",
+"                     S S S                                               S S S                                                  ",
+"                    =======              J               ?  ?           =======                                                 ",
+"                                       =====                                                    J   J                           ",
+"           ?BB?B                                  K               J                           =========                         ",
+"                         J                       ====    #      ====            K                                  S  S         ",
+"                       =====      ===                   ##                    =====      ===           K   ===   =======     F  ",
+"                                                       ###                                            ===                       ",
+"  P     K    J    K  K       K  J      ^^^   K  J  K  ####   J  K   K  J    ^^^^   K  J  K   J   K           J   K            ",
+"#####################   ####################################   ################################   ##   #########   ############",
+"#####################   ####################################   ################################   ##   #########   ############",
+"#####################   ####################################   ################################   ##   #########   ############",
+],
+];
+
+let level, map, cols, rows, player, enemies, spores, particles, pops, camX, flag;
+let score = 0, lives = 3, lvl = 0, state = 'menu', t = 0, best = +localStorage.getItem('grib-best') || 0;
+const keys = {};
+
+function solidAt(cx, cy){
+  if (cy < 0) return false;
+  if (cx < 0 || cx >= cols) return true;
+  if (cy >= rows) return false;
+  const ch = map[cy][cx];
+  return ch === '#' || ch === 'B' || ch === '?' || ch === 'U' || ch === '=';
+}
+
+function loadLevel(i){
+  level = LEVELS[i];
+  rows = level.length; cols = Math.max(...level.map(r => r.length));
+  map = level.map(r => r.padEnd(cols, r[r.length-1] === '#' ? '#' : ' ').split(''));
+  enemies = []; spores = []; particles = []; pops = []; flag = null;
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++){
+    const ch = map[y][x];
+    if (ch === 'P'){ player = {x:x*T, y:y*T, w:30, h:30, vx:0, vy:0, ground:false, face:1, inv:0, squash:0, dead:false}; map[y][x]=' '; }
+    else if (ch === 'K' || ch === 'J'){
+      enemies.push({x:x*T+4, y:y*T-12, w:28, h:44, vx:(Math.random()<.5?-1:1)*(1+i*0.25), vy:0, jumper:ch==='J', alive:true, flat:0, jt:60+Math.random()*80, hue:Math.random()*360, ground:false});
+      map[y][x]=' ';
+    }
+    else if (ch === 'S'){ spores.push({x:x*T+T/2, y:y*T+T/2, got:false}); map[y][x]=' '; }
+    else if (ch === 'F'){ flag = {x:x*T, y:y*T}; map[y][x]=' '; }
+  }
+  camX = 0;
+}
+
+function collide(o, onHead){
+  // horizontal
+  o.x += o.vx;
+  let x0 = Math.floor(o.x/T), x1 = Math.floor((o.x+o.w-1)/T), y0 = Math.floor(o.y/T), y1 = Math.floor((o.y+o.h-1)/T);
+  for (let y=y0;y<=y1;y++){
+    if (o.vx>0 && solidAt(x1,y)){ o.x = x1*T-o.w; o.hitWall = 1; break; }
+    if (o.vx<0 && solidAt(x0,y)){ o.x = (x0+1)*T; o.hitWall = -1; break; }
+  }
+  // vertical
+  o.vy = Math.min(o.vy + GRAV, 14);
+  o.y += o.vy;
+  o.ground = false;
+  x0 = Math.floor(o.x/T); x1 = Math.floor((o.x+o.w-1)/T); y0 = Math.floor(o.y/T); y1 = Math.floor((o.y+o.h-1)/T);
+  for (let x=x0;x<=x1;x++){
+    if (o.vy>0 && solidAt(x,y1)){ o.y = y1*T-o.h; o.vy = 0; o.ground = true; break; }
+    if (o.vy<0 && solidAt(x,y0)){ o.y = (y0+1)*T; o.vy = 0; if (onHead) onHead(x,y0); break; }
+  }
+}
+
+function hitBlock(x,y){
+  const ch = map[y][x];
+  if (ch === '?'){
+    map[y][x] = 'U';
+    spores.push({x:x*T+T/2, y:y*T-T/2, got:false, pop:20});
+    burst(x*T+T/2, y*T, '#ffd84a', 8);
+  } else if (ch === 'B'){
+    map[y][x] = ' ';
+    burst(x*T+T/2, y*T+T/2, '#b8613a', 12);
+    score += 10;
+  }
+  // bonk enemies standing on the block
+  for (const e of enemies) if (e.alive && Math.abs(e.x+e.w/2-(x*T+T/2))<T && Math.abs(e.y+e.h-y*T)<6) stomp(e);
+}
+
+function burst(x,y,color,n){
+  for (let i=0;i<n;i++) particles.push({x,y,vx:(Math.random()-.5)*7,vy:-Math.random()*7-1,life:40+Math.random()*20,color});
+}
+function popText(x,y,txt){ pops.push({x,y,txt,life:50}); }
+
+let combo = 0;
+function stomp(e){
+  e.alive = false; e.flat = 60;
+  combo++;
+  const pts = 100 * combo;
+  score += pts; popText(e.x+e.w/2, e.y, '+'+pts);
+  burst(e.x+e.w/2, e.y+e.h-6, '#9ad7ff', 10);
+}
+
+function hurt(){
+  if (player.inv>0 || player.dead) return;
+  lives--;
+  burst(player.x+15, player.y+15, '#e2462c', 18);
+  if (lives <= 0){ player.dead = true; player.vy = -10; setTimeout(()=>showMsg('Грибок раздавлен','Герои пока победили. Счёт: '+score+' · Рекорд: '+Math.max(best,score),'ЕЩЁ РАЗ', restart), 1200); saveBest(); }
+  else player.inv = 110;
+}
+function saveBest(){ if (score>best){ best=score; localStorage.setItem('grib-best', best); } }
+
+function update(){
+  t++;
+  const p = player;
+  if (!p.dead){
+    const L = keys.left, R = keys.right;
+    const target = (R?1:0)-(L?1:0);
+    p.vx += (target*SPEED - p.vx) * (p.ground ? .25 : .12);
+    if (target) p.face = target;
+    if (keys.jump && p.ground && !keys.jumpHeld){ p.vy = JUMP; p.squash = -6; keys.jumpHeld = true; }
+    if (!keys.jump){ keys.jumpHeld = false; if (p.vy < -4) p.vy = -4; }  // variable jump height
+    const wasGround = p.ground;
+    collide(p, hitBlock);
+    if (p.ground && !wasGround){ p.squash = 6; combo = 0; }
+    if (p.inv>0) p.inv--;
+    if (p.squash) p.squash += p.squash>0?-1:1;
+    // spikes / pits
+    const cx = Math.floor((p.x+p.w/2)/T), cy = Math.floor((p.y+p.h+1)/T);
+    if (map[cy] && map[cy][cx]==='^' ) { hurt(); p.vy = -9; }
+    if (p.y > rows*T + 60){ hurt(); if (!p.dead) respawnSafe(); }
+  } else {
+    p.vy += GRAV; p.y += p.vy;
+  }
+
+  for (const e of enemies){
+    if (!e.alive){ if (e.flat>0) e.flat--; continue; }
+    e.hitWall = 0;
+    collide(e);
+    if (e.hitWall) e.vx = -e.vx;
+    // turn at ledges
+    if (e.ground){
+      const ahead = Math.floor((e.vx>0 ? e.x+e.w+2 : e.x-2)/T), below = Math.floor((e.y+e.h+2)/T);
+      if (!solidAt(ahead, below)) e.vx = -e.vx;
+      if (e.jumper && --e.jt <= 0){ e.vy = -10; e.jt = 70+Math.random()*90; }
+    }
+    if (e.y > rows*T+100) e.alive = false;
+    if (p.dead) continue;
+    if (p.x < e.x+e.w && p.x+p.w > e.x && p.y < e.y+e.h && p.y+p.h > e.y){
+      if (p.vy > 0 && p.y+p.h - e.y < 22){
+        stomp(e); p.vy = keys.jump ? JUMP*1.1 : JUMP*0.7; p.squash = 5;
+      } else hurt();
+    }
+  }
+  enemies = enemies.filter(e => e.alive || e.flat>0);
+
+  for (const s of spores){
+    if (s.got) continue;
+    if (s.pop){ s.pop--; s.y -= 1; }
+    if (Math.abs(p.x+15-s.x)<24 && Math.abs(p.y+15-s.y)<24){ s.got = true; score += 25; burst(s.x,s.y,'#c8ff5a',6); }
+  }
+  for (const q of particles){ q.x+=q.vx; q.y+=q.vy; q.vy+=.3; q.life--; }
+  particles = particles.filter(q=>q.life>0);
+  for (const q of pops){ q.y-=1; q.life--; }
+  pops = pops.filter(q=>q.life>0);
+
+  if (flag && !p.dead && p.x+p.w > flag.x+10){
+    state = 'win-wait';
+    score += 500 + lives*200; saveBest();
+    if (lvl < LEVELS.length-1) showMsg('Уровень пройден!', 'Счёт: '+score+'. Героев впереди только больше…', 'ДАЛЬШЕ', ()=>{ lvl++; loadLevel(lvl); state='play'; });
+    else showMsg('Грибная победа!', 'Все герои растоптаны. Итог: '+score+' · Рекорд: '+best, 'СНАЧАЛА', restart);
+  }
+
+  camX += ((p.x - W*0.38) - camX) * .12;
+  camX = Math.max(0, Math.min(camX, cols*T - W));
+}
+
+function respawnSafe(){
+  // put player back on the nearest ground column behind
+  let cx = Math.floor(player.x/T);
+  for (; cx>0; cx--) if (solidAt(cx, rows-3) && !solidAt(cx, rows-4)) break;
+  player.x = cx*T+5; player.y = (rows-5)*T; player.vx=0; player.vy=0;
+}
+
+/* ---------- drawing ---------- */
+function drawMushroom(x,y,face,sq,flash){
+  if (flash && Math.floor(t/4)%2) return;
+  const sx = 1 + sq*0.04, sy = 1 - sq*0.04;
+  ctx.save(); ctx.translate(x+15, y+30); ctx.scale(sx*face, sy);
+  // stem
+  ctx.fillStyle = '#f6e7c8'; roundRect(-9,-16,18,16,5); ctx.fill();
+  // eyes
+  ctx.fillStyle = '#222'; ctx.fillRect(-1,-12,3,6); ctx.fillRect(5,-12,3,6);
+  // feet
+  ctx.fillStyle = '#6b3b22'; ctx.fillRect(-10,-3,8,3); ctx.fillRect(2,-3,8,3);
+  // cap
+  ctx.fillStyle = '#e2462c';
+  ctx.beginPath(); ctx.ellipse(0,-17,19,15,0,Math.PI,0); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(-8,-24,4,0,7); ctx.arc(5,-27,3.2,0,7); ctx.arc(12,-19,2.6,0,7); ctx.fill();
+  // angry brow
+  ctx.strokeStyle='#222'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(-2,-14); ctx.lineTo(3,-13); ctx.moveTo(5,-13); ctx.lineTo(10,-14.5); ctx.stroke();
+  ctx.restore();
+}
+
+function drawKnight(e){
+  const x = e.x, y = e.y, dir = e.vx>=0?1:-1;
+  ctx.save(); ctx.translate(x+e.w/2, y+e.h);
+  if (!e.alive){ ctx.scale(1.3, 0.25); ctx.globalAlpha = Math.min(1, e.flat/20); }
+  else ctx.scale(dir,1);
+  const step = e.alive && e.ground ? Math.sin(t*0.3+e.x)*3 : 0;
+  // legs
+  ctx.fillStyle = '#3a3f55'; ctx.fillRect(-9,-12+Math.max(0,step),7,12); ctx.fillRect(2,-12+Math.max(0,-step),7,12);
+  // tunic
+  ctx.fillStyle = `hsl(${e.jumper?140:210},55%,45%)`; roundRect(-12,-32,24,22,5); ctx.fill();
+  ctx.fillStyle = '#f1c94a'; ctx.fillRect(-12,-16,24,3);
+  // face
+  ctx.fillStyle = '#f0c49b'; ctx.beginPath(); ctx.arc(0,-37,8,0,7); ctx.fill();
+  // helmet
+  ctx.fillStyle = '#b9c3cf'; ctx.beginPath(); ctx.arc(0,-39,9,Math.PI,0); ctx.fill(); ctx.fillRect(-9,-40,18,3);
+  ctx.fillStyle = e.jumper ? '#3fbf6a' : '#e2462c'; ctx.fillRect(-2,-53,4,7);
+  // eye
+  ctx.fillStyle='#222'; ctx.fillRect(3,-37,2,3);
+  // sword
+  ctx.fillStyle = '#dfe6ee'; ctx.fillRect(11,-34,3,16); ctx.fillStyle='#7a4a24'; ctx.fillRect(9,-20,7,3);
+  ctx.restore();
+}
+
+function roundRect(x,y,w,h,r){ ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x,y,w,h,r) : ctx.rect(x,y,w,h); }
+
+function drawTile(ch,x,y,cx,cy){
+  if (ch==='#'){
+    const top = !solidAt(cx,cy-1);
+    ctx.fillStyle = '#8a5a3c'; ctx.fillRect(x,y,T,T);
+    ctx.fillStyle = '#7a4d32'; ctx.fillRect(x+6,y+14,8,6); ctx.fillRect(x+24,y+28,6,5);
+    if (top){ ctx.fillStyle = '#5fbf4a'; ctx.fillRect(x,y,T,10); ctx.fillStyle='#4aa63a'; ctx.fillRect(x,y+8,T,3); }
+  } else if (ch==='B'){
+    ctx.fillStyle = '#b8613a'; ctx.fillRect(x,y,T,T);
+    ctx.fillStyle = '#7e3d22'; ctx.fillRect(x,y+T/2-1,T,2); ctx.fillRect(x+T/2,y,2,T/2); ctx.fillRect(x+T/4,y+T/2,2,T/2); ctx.fillRect(x+3*T/4,y+T/2,2,T/2);
+    ctx.strokeStyle='#7e3d22'; ctx.lineWidth=2; ctx.strokeRect(x+1,y+1,T-2,T-2);
+  } else if (ch==='?' || ch==='U'){
+    ctx.fillStyle = ch==='?' ? '#9d6bff' : '#5b4a7a'; ctx.fillRect(x,y,T,T);
+    ctx.strokeStyle='#2d1f4a'; ctx.lineWidth=2; ctx.strokeRect(x+1,y+1,T-2,T-2);
+    if (ch==='?'){ ctx.fillStyle='#e9dcff'; ctx.font='bold 26px sans-serif'; ctx.textAlign='center'; ctx.fillText('✿', x+T/2, y+T/2+9 + Math.sin(t*.1)*2); }
+  } else if (ch==='='){
+    ctx.fillStyle = '#c98a4a'; ctx.fillRect(x,y,T,14); ctx.fillStyle='#8a5a2c'; ctx.fillRect(x,y+11,T,3); ctx.fillRect(x+T/2-1,y,2,14);
+  } else if (ch==='^'){
+    ctx.fillStyle='#ccd3dc';
+    for (let i=0;i<3;i++){ ctx.beginPath(); ctx.moveTo(x+i*T/3,y+T); ctx.lineTo(x+i*T/3+T/6,y+T*0.45); ctx.lineTo(x+(i+1)*T/3,y+T); ctx.fill(); }
+  }
+}
+
+function draw(){
+  ctx.setTransform(scale,0,0,scale,0,0);
+  // sky
+  const g = ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,'#6fb8ff'); g.addColorStop(1,'#cfeaff');
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  // parallax hills & clouds
+  ctx.fillStyle = '#a7d98a';
+  for (let i=-1;i<W/300+2;i++){ const hx = i*300 - (camX*0.3)%300; ctx.beginPath(); ctx.ellipse(hx+150, H-110, 190, 120, 0, Math.PI, 0); ctx.fill(); }
+  ctx.fillStyle = 'rgba(255,255,255,.9)';
+  for (let i=-1;i<W/420+2;i++){ const cx = i*420 - (camX*0.15)%420 + 80, cy = 70 + (i%2)*50; ctx.beginPath(); ctx.arc(cx,cy,22,0,7); ctx.arc(cx+26,cy-10,28,0,7); ctx.arc(cx+56,cy,22,0,7); ctx.fill(); }
+  // giant background mushrooms
+  for (let i=-1;i<W/520+2;i++){ const mx = i*520 - (camX*0.5)%520 + 200; ctx.fillStyle='#f3e3c3'; ctx.fillRect(mx-8,H-200,16,90); ctx.fillStyle='rgba(226,70,44,.55)'; ctx.beginPath(); ctx.ellipse(mx,H-200,46,30,0,Math.PI,0); ctx.fill(); }
+
+  ctx.save(); ctx.translate(-Math.round(camX), 0);
+  const c0 = Math.max(0, Math.floor(camX/T)), c1 = Math.min(cols, Math.ceil((camX+W)/T)+1);
+  for (let y=0;y<rows;y++) for (let x=c0;x<c1;x++){ const ch = map[y][x]; if (ch!==' ') drawTile(ch,x*T,y*T,x,y); }
+
+  if (flag){
+    ctx.fillStyle='#ddd'; ctx.fillRect(flag.x+18, flag.y-T*4, 4, T*5);
+    ctx.fillStyle='#e2462c'; ctx.beginPath(); ctx.moveTo(flag.x+22, flag.y-T*4); ctx.lineTo(flag.x+60, flag.y-T*3.5+Math.sin(t*.1)*3); ctx.lineTo(flag.x+22, flag.y-T*3); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(flag.x+36, flag.y-T*3.5, 4, 0, 7); ctx.fill();
+  }
+  for (const s of spores){ if (s.got) continue; const b = Math.sin(t*.12+s.x)*3;
+    ctx.fillStyle='#c8ff5a'; ctx.beginPath(); ctx.arc(s.x, s.y+b, 7, 0, 7); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(s.x-2, s.y+b-2, 2.4, 0, 7); ctx.fill(); }
+  for (const e of enemies) drawKnight(e);
+  drawMushroom(player.x, player.y, player.face, player.squash, player.inv>0);
+  for (const q of particles){ ctx.globalAlpha = Math.min(1,q.life/20); ctx.fillStyle=q.color; ctx.fillRect(q.x-3,q.y-3,6,6); }
+  ctx.globalAlpha = 1;
+  ctx.font='bold 18px sans-serif'; ctx.textAlign='center';
+  for (const q of pops){ ctx.globalAlpha=Math.min(1,q.life/20); ctx.fillStyle='#fff'; ctx.strokeStyle='#0008'; ctx.lineWidth=4; ctx.strokeText(q.txt,q.x,q.y); ctx.fillText(q.txt,q.x,q.y); }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+
+  document.getElementById('hud-left').textContent = '🍄 ×' + Math.max(0,lives) + '   Уровень ' + (lvl+1);
+  document.getElementById('hud-right').textContent = 'Очки: ' + score;
+}
+
+function loop(){
+  if (state === 'play') update();
+  if (map) draw();
+  requestAnimationFrame(loop);
+}
+
+/* ---------- UI / input ---------- */
+const msg = document.getElementById('msg');
+function showMsg(title, text, btn, cb){
+  state = 'paused';
+  document.getElementById('msg-title').textContent = title;
+  document.getElementById('msg-text').textContent = text;
+  const b = document.getElementById('msg-btn'); b.textContent = btn;
+  b.onclick = () => { msg.classList.add('hidden'); cb(); };
+  msg.classList.remove('hidden');
+}
+function restart(){ score = 0; lives = 3; lvl = 0; loadLevel(0); state = 'play'; }
+document.getElementById('start').onclick = () => { document.getElementById('menu').classList.add('hidden'); restart(); };
+
+const KEYMAP = {ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'jump',KeyW:'jump',Space:'jump'};
+addEventListener('keydown', e => { const k = KEYMAP[e.code]; if (k){ keys[k]=true; e.preventDefault(); } });
+addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) keys[k]=false; });
+
+if ('ontouchstart' in window || navigator.maxTouchPoints > 0){
+  document.getElementById('pad').style.display = 'flex';
+  for (const [id,k] of [['bl','left'],['br','right'],['bj','jump']]){
+    const b = document.getElementById(id);
+    const on = e => { e.preventDefault(); keys[k]=true; b.classList.add('on'); };
+    const off = e => { e.preventDefault(); keys[k]=false; b.classList.remove('on'); };
+    b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off);
+    b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off);
+  }
+}
+
+loadLevel(0);
+loop();
+</script>
+</body>
+</html>
