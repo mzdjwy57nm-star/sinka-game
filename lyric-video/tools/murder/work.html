@@ -1,0 +1,92 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+html,body{margin:0;background:#000;width:1080px;height:1920px;overflow:hidden}
+#stage{position:relative;width:1080px;height:1920px;overflow:hidden;background:#0d0710}
+svg#main{position:absolute;left:0;top:0;width:1080px;height:1920px}
+svg text{font-family:'Fira Sans','Inter',sans-serif}
+#cap{position:absolute;left:60px;top:1110px;width:960px;display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-start;
+  font-family:'Fira Sans','Inter',sans-serif;font-weight:900;color:#fff;line-height:1.08;gap:.06em .22em;letter-spacing:.01em}
+#cap .w{display:inline-block;transform-origin:50% 60%;white-space:nowrap}
+#cap .p{display:inline-block;padding:0 .14em;border-radius:.08em}
+</style></head>
+<body><div id="stage">
+<svg id="main" viewBox="0 0 1080 1920" xmlns="http://www.w3.org/2000/svg">
+<defs>
+ <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="18"/></filter>
+ <filter id="glw" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<g id="bg"></g><g id="obj"></g><g id="ui"></g>
+</svg>
+<div id="cap"></div>
+</div>
+<script>
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const ease=x=>{x=clamp(x);return x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2};
+const eo=x=>1-Math.pow(1-clamp(x),3);
+const backO=x=>{x=clamp(x);const c1=1.9,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)};
+const lerp=(a,b,t)=>a+(b-a)*t;
+const hash=n=>{const s=Math.sin(n*127.1+311.7)*43758.5453;return s-Math.floor(s)};
+const f=n=>(+n).toFixed(2);
+const T=(x,y,s,size,o={})=>`<text x="${x}" y="${y}" font-size="${size}" fill="${o.fill||'#fff'}" opacity="${o.op??1}" text-anchor="${o.a||'middle'}" style="font-weight:${o.w||900};letter-spacing:${o.ls||0}px">${s}</text>`;
+const PLATE={pk:['#ff2d6f','#fff'],ye:['#ffc62e','#1a1200'],vi:['#8a5cff','#fff'],cy:['#2ed0ff','#04202a'],rd:['#ff3048','#fff'],gr:['#2fd47a','#04210f']};
+const HP="M0 40 C-60 -5 -35 -45 0 -15 C35 -45 60 -5 0 40 Z";
+const shadow=(x,y,rx,op=.45)=>`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${f(rx*.16)}" fill="#000" opacity="${op}" filter="url(#soft)"/>`;
+const RD='#ff3048',PK='#ff2d6f',VI='#8a5cff',CY='#2ed0ff',YE='#ffc62e',GR='#2fd47a';
+const waves=(lt,col)=>{let o='';for(let k=0;k<3;k++){const q=((lt*1.3)+k/3)%1;o+=`<circle r="${f(180+q*220)}" fill="none" stroke="${col}" stroke-width="${f(10*(1-q))}" opacity="${f(1-q)}"/>`}return o};
+const fig=(x,y,s,col)=>`<g transform="translate(${x} ${y}) scale(${s})"><circle cy="-120" r="70" fill="${col}"/><path d="M-100 160 Q-100 -30 0 -30 Q100 -30 100 160Z" fill="${col}"/></g>`;
+const crate=(x,y,s,lbl,u=1)=>`<g transform="translate(${x} ${y}) scale(${f(s*u)})"><rect x="-180" y="-110" width="360" height="220" rx="18" fill="#2c2a1e" stroke="#4a4632" stroke-width="6"/><path d="M-180 -36 H180 M-180 36 H180" stroke="#3a3826" stroke-width="6"/><rect x="-26" y="-26" width="52" height="44" rx="8" fill="#a8a07a"/><path d="M-14 -26 V-40 Q0 -58 14 -40 V-26" stroke="#a8a07a" stroke-width="7" fill="none"/>`+T(0,86,lbl,34,{fill:'#d8d0a8',ls:3})+`</g>`;
+const clock=(lt,r=200,col='#f4f4f8')=>{const a=lt*360;return `<circle r="${r}" fill="${col}"/><circle r="${r-18}" fill="#1a1424"/>`+[...Array(12)].map((_,k)=>`<path transform="rotate(${k*30})" d="M0 ${-r+34} V${-r+58}" stroke="#fff" stroke-width="8" stroke-linecap="round"/>`).join('')+`<path transform="rotate(${f(a/12)})" d="M0 0 V-90" stroke="#fff" stroke-width="14" stroke-linecap="round"/><path transform="rotate(${f(a)})" d="M0 0 V-140" stroke="${RD}" stroke-width="8" stroke-linecap="round"/><circle r="14" fill="${RD}"/>`};
+const SC=[
+{d:.96,glow:VI,t:"Got #Molly",ru:"Молли",pc:['vi'],ws:[.0,.54],draw:lt=>shadow(0,300,160)+`<rect x="-150" y="-280" width="300" height="560" rx="44" fill="#1a1424" stroke="#3a3450" stroke-width="8"/><rect x="-120" y="-150" width="240" height="120" rx="24" fill="${VI}"/>`+T(0,-75,'Molly',44,{fill:'#fff'})+T(0,-20,'новое сообщение',22,{fill:'#fff',op:.75})+waves(lt,VI)},
+{d:1.70,glow:VI,t:"mixed with #promethazine,",ru:"смешал с прометазином,",pc:['vi'],ws:[.0,.26,.56],draw:lt=>{const a=lt*3;let o='';for(let k=0;k<2;k++){const ang=a+k*Math.PI,r=lerp(150,30,ease(lt/1.4));o+=`<circle cx="${f(Math.cos(ang)*r)}" cy="${f(Math.sin(ang)*r)}" r="110" fill="${k?VI:PK}" opacity=".85" style="mix-blend-mode:screen"/>`}return o+waves(lt,VI)}},
+{d:.76,glow:CY,t:"'cause every #time",ru:"потому что каждый раз",pc:['cy'],ws:[.0,.06,.44],draw:lt=>shadow(0,260,180)+clock(lt*8)},
+{d:1.82,glow:YE,t:"I wake up in the #morning,",ru:"я просыпаюсь утром,",pc:['ye'],ws:[.0,.24,.60,.96,1.16,1.40],draw:lt=>{const sh=Math.sin(lt*60)*6*(lt<1.2?1:0);return `<circle cy="${f(240-ease(lt/1.6)*120)}" r="220" fill="${YE}" opacity=".25"/>`+shadow(0,290,200)+`<g transform="translate(${f(sh)} 0)"><path d="M-150 -170 L-60 -230 M150 -170 L60 -230" stroke="#f4f4f8" stroke-width="30" stroke-linecap="round"/>${clock(lt*2,170,YE)}<path d="M-110 160 L-150 230 M110 160 L150 230" stroke="${YE}" stroke-width="22" stroke-linecap="round"/></g>`+(lt<1.2?T(-260,-200,'дзынь',44,{fill:YE}):'')}},
+{d:1.00,glow:RD,t:"I got #murder",ru:"у меня на уме",pc:['rd'],ws:[.0,.32,.52],draw:lt=>shadow(0,300,190)+`<path d="M-160 220 Q-190 40 -150 -60 Q-110 -230 40 -230 Q190 -230 190 -60 Q190 40 120 80 V220Z" fill="#3a3450"/><circle cx="20" cy="-70" r="${f(60+20*Math.abs(Math.sin(lt*6)))}" fill="${RD}" opacity=".85" filter="url(#glw)"/>`},
+{d:2.06,glow:RD,t:"on my #mind.",ru:"убийство.",pc:['rd'],ws:[.0,.28,.70],draw:lt=>{const on=Math.floor(lt*4)%2;return waves(lt,RD)+shadow(0,280,150)+`<rect x="-110" y="120" width="220" height="70" rx="14" fill="#3a3450"/><path d="M-110 120 V-20 Q-110 -150 0 -150 Q110 -150 110 -20 V120Z" fill="${on?RD:'#8a1426'}" filter="url(#glw)"/><rect x="-70" y="-110" width="30" height="160" rx="15" fill="#fff" opacity=".3"/>`}},
+{d:1.16,glow:YE,t:"#AK-47's,",ru:"АК-47,",pc:['ye'],ws:[.0],draw:lt=>shadow(0,200,220)+crate(0,40,1.4,'AK-47',backO(lt/.3))},
+{d:1.98,glow:YE,t:"MAC-11, Glocks, and #nines.",ru:"МАК-11, глоки и девятки.",pc:['ye'],ws:[.0,1.08,1.48,1.62],draw:lt=>shadow(0,330,300)+crate(0,-200,.9,'MAC-11',backO(lt/.3))+crate(-200,80,.9,'GLOCK',backO((lt-1.0)/.3))+crate(200,80,.9,'9MM',backO((lt-1.5)/.3))},
+{d:1.62,glow:'#8a8a96',t:"And all these pussy niggas",ru:"и все эти киски-ниггеры",pc:['rd'],ws:[.0,.20,.36,.64,.98],draw:lt=>{let o=shadow(0,300,320);for(let k=0;k<5;k++){const u=backO((lt-k*.12)/.3);o+=`<g opacity="${f(clamp(u))}">`+fig(-320+k*160,60+(k%2)*40,.8,'#4a4a5a')+`</g>`}return o}},
+{d:.78,glow:RD,t:"#hating,",ru:"ненавидят,",pc:['rd'],ws:[.0],draw:lt=>{let o='';for(let k=0;k<3;k++){const u=backO((lt-k*.1)/.25);o+=`<g transform="translate(${-260+k*260} 0) scale(${f(clamp(u,0,1.2))})"><circle r="110" fill="${RD}"/><path d="M-50 -30 L-15 -15 M50 -30 L15 -15" stroke="#1a0a10" stroke-width="12" stroke-linecap="round"/><path d="M-40 50 Q0 15 40 50" stroke="#1a0a10" stroke-width="12" fill="none" stroke-linecap="round"/></g>`}return o}},
+{d:2.04,glow:CY,t:"tryna knock me off my #grind.",ru:"пытаются сбить меня с пути.",pc:['cy'],ws:[.0,.36,.52,.92,1.16,1.48],draw:lt=>{const rot=lt*90;let o=shadow(0,300,220)+`<g transform="rotate(${f(rot)})">`+[...Array(10)].map((_,k)=>`<rect transform="rotate(${k*36})" x="-30" y="-230" width="60" height="70" rx="10" fill="${CY}"/>`).join('')+`<circle r="180" fill="${CY}"/><circle r="70" fill="#1a1424"/></g>`;
+  const px=lerp(-420,-210,ease((lt-.4)/.6))+Math.sin(lt*30)*4*(lt>1?1:0);o+=`<g transform="translate(${f(px)} -60) rotate(-20)"><rect x="-90" y="-20" width="180" height="40" rx="12" fill="#8a8a96"/><circle cx="90" r="34" fill="none" stroke="#8a8a96" stroke-width="18"/></g>`;return o}},
+{d:1.92,glow:GR,t:"But I can't let 'em #do it,",ru:"но я не позволю им,",pc:['gr'],ws:[.0,.36,.60,.98,1.12,1.32],draw:lt=>shadow(0,300,180)+`<g transform="scale(${f(backO(lt/.35))})"><path d="M0 -230 L170 -170 V0 Q170 150 0 230 Q-170 150 -170 0 V-170Z" fill="${GR}"/><path d="M-70 0 L-20 50 L80 -60" stroke="#fff" stroke-width="26" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>`+(lt>.9?waves(lt-.9,GR):'')},
+{d:2.02,glow:RD,t:"I got murder on my #mind.",ru:"у меня на уме убийство.",pc:['rd'],ws:[.0,.22,.48,1.0,1.38,1.66],draw:lt=>{let o=waves(lt,RD)+shadow(0,300,200);o+=`<circle r="200" fill="none" stroke="${RD}" stroke-width="16"/><circle r="120" fill="none" stroke="${RD}" stroke-width="12"/><circle r="40" fill="${RD}"/><path d="M0 -260 V-150 M0 150 V260 M-260 0 H-150 M150 0 H260" stroke="${RD}" stroke-width="12" stroke-linecap="round"/>`;return `<g transform="rotate(${f(lt*20)})">${o}</g>`}},
+{d:2.10,glow:RD,t:"Bitch, I got murder on my #mind.",ru:"сука, у меня на уме убийство.",pc:['rd'],ws:[.0,.18,.28,.52,1.04,1.42,1.74],draw:lt=>{const on=Math.floor(lt*5)%2;let o='';for(let k=0;k<2;k++)o+=`<path d="M0 0 L${k?-700:700} -260 L${k?-700:700} 260Z" fill="${RD}" opacity="${f(.12+.1*on)}" transform="rotate(${f(lt*200)})"/>`;return o+shadow(0,300,150)+`<rect x="-120" y="140" width="240" height="70" rx="14" fill="#3a3450"/><path d="M-120 140 V0 Q-120 -140 0 -140 Q120 -140 120 0 V140Z" fill="${on?RD:'#8a1426'}" filter="url(#glw)"/>`}},
+];
+/* ===== end scenes ===== */
+const NP={artist:'',title:''};
+const LINES=SC;let acc=0;LINES.forEach(l=>{l.st=acc;acc+=l.d});const TOTAL=acc,FADE=.18;
+function bg(t,i,lt){const L=LINES[i],c=L.glow||'#ff2d6f',P=LINES[i-1];let o=`<rect width="1080" height="1920" fill="${L.light?'#f6eedc':'#0d0710'}"/>`;
+  const g=(col,op)=>`<radialGradient id="g${col.slice(1)}" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${col}" stop-opacity="${L.light?.0:.55}"/><stop offset=".55" stop-color="${col}" stop-opacity="${L.light?0:.16}"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient><ellipse cx="540" cy="820" rx="760" ry="900" fill="url(#g${col.slice(1)})" opacity="${f(op)}"/>`;
+  if(P&&lt<FADE*2)o+=g(P.glow||'#ff2d6f',1-lt/(FADE*2));o+=g(c,clamp(lt/(FADE*2)));
+  if(!L.light)for(let k=0;k<40;k++){const x=hash(k)*1080,y=(hash(k+40)*1920+t*(6+hash(k+80)*10))%1920;o+=`<circle cx="${f(x)}" cy="${f(y)}" r="${f(1+hash(k+9)*1.6)}" fill="#fff" opacity="${f(.12+.25*Math.abs(Math.sin(t+k)))}"/>`}
+  return o}
+function ui(t,i){const L=LINES[i],dark=!L.light,fg=dark?'#fff':'#111',p=clamp(t/TOTAL);let o='';
+  if(NP.artist)o+=T(540,96,`♪ ${NP.artist} · ${NP.title}`,22,{w:700,fill:fg,op:.7});
+  o+=`<rect x="140" y="1590" width="800" height="5" rx="2.5" fill="${fg}" opacity=".2"/><rect x="140" y="1590" width="${f(800*p)}" height="5" rx="2.5" fill="${fg}" opacity=".85"/><circle cx="${f(140+800*p)}" cy="1592.5" r="9" fill="${fg}"/>`;
+  return o}
+const capEl=document.getElementById('cap');let capIdx=-1,capWords=[];
+function buildCap(i){capEl.innerHTML='';capWords=[];let k=-1;const L=LINES[i];
+  L.t.split(' ').forEach(w=>{const m=/^([#+]?)(.*)$/.exec(w);const el=document.createElement('span');el.className='w';
+    if(m[1]){if(m[1]==='#')k++;const c=PLATE[L.pc[Math.min(k,L.pc.length-1)]];const p=document.createElement('span');p.className='p';p.textContent=m[2];p.style.background=c[0];p.style.color=c[1];el.appendChild(p);el.dataset.plate=1}else el.textContent=m[2];
+    el.style.opacity=0;capEl.appendChild(el);capWords.push(el)});
+  let fs=92;capEl.style.fontSize=fs+'px';while(capEl.offsetHeight>320&&fs>56){fs-=4;capEl.style.fontSize=fs+'px'}}
+function lineAt(t){let i=0;for(let j=0;j<LINES.length;j++)if(t>=LINES[j].st)i=j;return i}
+function renderAt(t){const i=lineAt(t),L=LINES[i],lt=t-L.st;
+  if(i!==capIdx){buildCap(i);capIdx=i}
+  document.getElementById('bg').innerHTML=bg(t,i,lt);
+  // object: pop in, slide/blur out at the end
+  const pin=backO(lt/.32),out=clamp((lt-(L.d-.16))/.16),ox=out*-620,bl=out*18+(1-clamp(lt/.15))*10;
+  document.getElementById('obj').innerHTML=`<g transform="translate(${f(540+ox)} 700) scale(${f(pin*(1-out*.2))})" style="filter:blur(${f(bl)}px)" opacity="${f(clamp(lt/.1)*(1-out*.6))}">${L.draw(lt)}</g>`;
+  let sub='';if(L.ru){const ws0=L.ws?L.ws[0]:.12,u=clamp((lt-ws0-.1)/.25),sz=Math.min(60,1900/L.ru.length);sub=`<g opacity="${f(u*(1-out))}" transform="translate(${f(out*-500)} 0)">`+T(540,1110+capEl.offsetHeight+70,L.ru,sz,{w:700,fill:L.light?'#111':'#fff',op:.75})+`</g>`}
+  document.getElementById('ui').innerHTML=ui(t,i)+sub;
+  capEl.style.color=L.light?'#111':'#fff';
+  capEl.style.transform=`translateX(${f(out*-500)}px)`;capEl.style.filter=out>0?`blur(${f(out*14)}px)`:'none';
+  capWords.forEach((w,j)=>{const ws=L.ws?L.ws[j]:.12+.11*j,u=(lt-ws)/.16;if(u<0){w.style.opacity=0;return}
+    const b=backO(u);w.style.opacity=Math.min(1,u*3);w.style.transform=`scale(${f(.6+.4*b)})`;w.style.filter=u<1?`blur(${f((1-clamp(u))*8)}px)`:'none';
+    if(w.dataset.plate){const p=w.firstChild;p.style.clipPath=`inset(0 ${f((1-eo(u))*100)}% 0 0)`}});
+}
+window.TOTAL=TOTAL;window.renderAt=renderAt;window.LINES=LINES;
+document.fonts.ready.then(()=>{renderAt(0);window.READY=true});
+</script></body></html>
