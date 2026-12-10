@@ -1,0 +1,92 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+html,body{margin:0;background:#000;width:1080px;height:1920px;overflow:hidden}
+#stage{position:relative;width:1080px;height:1920px;overflow:hidden;background:#0d0710}
+svg#main{position:absolute;left:0;top:0;width:1080px;height:1920px}
+svg text{font-family:'Fira Sans','Inter',sans-serif}
+#cap{position:absolute;left:60px;top:1110px;width:960px;display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-start;
+  font-family:'Fira Sans','Inter',sans-serif;font-weight:900;color:#fff;line-height:1.08;gap:.06em .22em;letter-spacing:.01em}
+#cap .w{display:inline-block;transform-origin:50% 60%;white-space:nowrap}
+#cap .p{display:inline-block;padding:0 .14em;border-radius:.08em}
+</style></head>
+<body><div id="stage">
+<svg id="main" viewBox="0 0 1080 1920" xmlns="http://www.w3.org/2000/svg">
+<defs>
+ <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="18"/></filter>
+ <filter id="glw" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<g id="bg"></g><g id="obj"></g><g id="ui"></g>
+</svg>
+<div id="cap"></div>
+</div>
+<script>
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const ease=x=>{x=clamp(x);return x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2};
+const eo=x=>1-Math.pow(1-clamp(x),3);
+const backO=x=>{x=clamp(x);const c1=1.9,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)};
+const lerp=(a,b,t)=>a+(b-a)*t;
+const hash=n=>{const s=Math.sin(n*127.1+311.7)*43758.5453;return s-Math.floor(s)};
+const f=n=>(+n).toFixed(2);
+const T=(x,y,s,size,o={})=>`<text x="${x}" y="${y}" font-size="${size}" fill="${o.fill||'#fff'}" opacity="${o.op??1}" text-anchor="${o.a||'middle'}" style="font-weight:${o.w||900};letter-spacing:${o.ls||0}px">${s}</text>`;
+const PLATE={pk:['#ff2d6f','#fff'],ye:['#ffc62e','#1a1200'],vi:['#8a5cff','#fff'],cy:['#2ed0ff','#04202a'],rd:['#ff3048','#fff'],gr:['#2fd47a','#04210f']};
+const HP="M0 40 C-60 -5 -35 -45 0 -15 C35 -45 60 -5 0 40 Z";
+const shadow=(x,y,rx,op=.45)=>`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${f(rx*.16)}" fill="#000" opacity="${op}" filter="url(#soft)"/>`;
+/* ===== SCENES (replace) ===== */
+const RD='#ff3048',PK='#ff2d6f',VI='#8a5cff',CY='#2ed0ff',YE='#ffc62e',GR='#2fd47a',WH='#f4f4f8',OR='#ff8a3d';
+const cal=(day,col,rot)=>`<g transform="rotate(${f(rot||0)})"><rect x="-200" y="-200" width="400" height="400" rx="34" fill="${WH}"/><rect x="-200" y="-200" width="400" height="110" rx="34" fill="${col}"/><rect x="-200" y="-130" width="400" height="40" fill="${col}"/><rect x="-120" y="-230" width="24" height="70" rx="12" fill="#c8ccd8"/><rect x="96" y="-230" width="24" height="70" rx="12" fill="#c8ccd8"/>`+T(0,90,day,140,{fill:'#2a2440'})+`</g>`;
+const face=(col,extra)=>`<circle r="210" fill="${col}"/>`+(extra||'');
+const HRT=`<path d="M0 40 C-60 -10 -60 -60 -30 -60 C-10 -60 0 -45 0 -35 C0 -45 10 -60 30 -60 C60 -60 60 -10 0 40Z"/>`;
+const C=(t,st,ws,glow,pc,draw)=>({st,t,ws,glow,pc:[pc||'pk'],draw});
+const RAW=[
+C("Я думаю о #тебе",0,[0,.32,.74,1.0],PK,'pk',lt=>shadow(0,300,200)+`<circle cx="-60" cy="40" r="170" fill="#3a3450"/>`+[0,1,2].map(k=>`<circle cx="${110+k*40}" cy="${-110-k*50}" r="${14+k*8}" fill="#fff" opacity="${f(clamp((lt-.2-k*.15)/.15))}"/>`).join('')+`<g transform="translate(250 -320) scale(${f(backO((lt-.7)/.3)*1.6)})" fill="${PK}">${HRT}</g>`),
+C("со среды до #вторника-",1.28,[0,.22,.6,.72],CY,'cy',lt=>shadow(0,300,220)+cal(lt<.6?'СР':'ВТ',lt<.6?VI:CY,0)),
+C("#вторника- вторника-",2.54,[0,.5],CY,'cy',lt=>shadow(0,300,220)+cal('ВТ',CY,Math.sin(lt*12)*8)),
+C("вторника- #вторника",3.54,[0,.5],CY,'cy',lt=>{let o=shadow(0,300,240);for(let k=0;k<3;k++)o+=`<g transform="translate(${(k-1)*60} ${(k-1)*-40}) scale(.8)">${cal('ВТ',[VI,PK,CY][k],(k-1)*10+Math.sin(lt*10+k)*5)}</g>`;return o}),
+C("#Стрёмно сказать в лицо,",4.40,[0,.28,.52,.66],OR,'ye',lt=>shadow(0,300,200)+face(YE,`<ellipse cx="-110" cy="30" rx="50" ry="26" fill="${PK}" opacity="${f(.4+.4*clamp(lt/.5))}"/><ellipse cx="110" cy="30" rx="50" ry="26" fill="${PK}" opacity="${f(.4+.4*clamp(lt/.5))}"/><path d="M-90 -40 Q-70 -60 -50 -40 M50 -40 Q70 -60 90 -40" stroke="#2a1a10" stroke-width="14" fill="none" stroke-linecap="round"/><path d="M-50 100 Q-25 85 0 100 Q25 115 50 100" stroke="#2a1a10" stroke-width="12" fill="none" stroke-linecap="round"/>`)+`<path d="M-200 ${f(lerp(260,40,eo(lt/.4)))} Q-200 -20 -120 -20 V80 Z" fill="#c8901a"/><path d="M200 ${f(lerp(260,40,eo(lt/.4)))} Q200 -20 120 -20 V80 Z" fill="#c8901a"/>`),
+C("что я #люблю,",5.32,[0,.2,.46],PK,'pk',lt=>{const b=1+.08*Math.abs(Math.sin(lt*8));return shadow(0,300,200)+`<g transform="scale(${f(backO((lt-.4)/.3)*b*4.2)})" fill="${PK}">${HRT}</g>`}),
+C("#сорри,",6.50,[0],VI,'vi',lt=>shadow(0,300,200)+`<g transform="scale(${f(backO(lt/.25))})"><rect x="-240" y="-150" width="480" height="260" rx="40" fill="${WH}"/><path d="M-100 100 L-140 190 L-20 110Z" fill="${WH}"/>`+T(0,20,'sorry…',100,{fill:VI})+`</g>`),
+C("мне #стрёмно",6.74,[0,.16],OR,'ye',lt=>shadow(0,300,200)+face(YE,`<circle cx="-70" cy="-30" r="20" fill="#2a1a10"/><circle cx="70" cy="-30" r="20" fill="#2a1a10"/><path d="M-60 100 Q0 70 60 100" stroke="#2a1a10" stroke-width="12" fill="none" stroke-linecap="round"/>`)+`<g transform="translate(0 ${f(lerp(-400,-60,eo(lt/.3)))})"><rect x="-240" y="-60" width="200" height="120" rx="50" fill="#c8901a"/><rect x="40" y="-60" width="200" height="120" rx="50" fill="#c8901a"/></g>`+`<path d="M160 -180 q10 30 0 50 q-10 -20 0 -50Z" fill="${CY}"/>`),
+C("за всю ту #хуйню",7.30,[0,.18,.30,.54],RD,'rd',lt=>{let o=shadow(0,300,240);const n=Math.floor(clamp(lt/1.0)*14);let d='M-200 0';for(let k=0;k<n;k++)d+=` L${f(Math.sin(k*2.3)*200)} ${f(Math.cos(k*1.7)*180)}`;return o+`<circle r="230" fill="#2a2440"/><path d="${d}" stroke="${RD}" stroke-width="16" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`}),
+C("И я #заебался",8.56,[0,.12,.42],GR,'gr',lt=>{const lv=clamp(1-lt/.8);return shadow(0,300,200)+`<rect x="-200" y="-110" width="380" height="220" rx="30" fill="none" stroke="#c8ccd8" stroke-width="24"/><rect x="190" y="-50" width="40" height="100" rx="10" fill="#c8ccd8"/><rect x="-170" y="-80" width="${f(Math.max(30,320*lv))}" height="160" rx="16" fill="${lv>.3?GR:RD}"/>`}),
+C("чувствовать себя",9.48,[0,.56],YE,'ye',lt=>shadow(0,300,200)+`<rect x="-180" y="-260" width="360" height="520" rx="30" fill="#c8ccd8"/><rect x="-150" y="-230" width="300" height="460" rx="20" fill="#2a3450"/>`+`<circle cy="-20" r="90" fill="#3a3450"/><path d="M-130 230 Q-130 80 0 80 Q130 80 130 230Z" fill="#3a3450"/><path d="M-60 -200 L60 -100" stroke="#fff" stroke-width="6" opacity=".2"/>`),
+C("#додиком- додиком-",10.34,[0,.7],YE,'ye',lt=>shadow(0,300,200)+`<g transform="rotate(${f(Math.sin(lt*10)*6)})">`+face(YE,`<circle cx="-70" cy="-20" r="40" fill="#fff"/><circle cx="70" cy="-20" r="40" fill="#fff"/><circle cx="-60" cy="-10" r="16" fill="#111"/><circle cx="80" cy="-30" r="16" fill="#111"/><path d="M-70 90 Q0 150 70 90" stroke="#2a1a10" stroke-width="12" fill="none" stroke-linecap="round"/><rect x="10" y="100" width="40" height="44" rx="10" fill="#fff"/><path d="M-130 -170 L0 -440 L130 -170Z" fill="${PK}"/><circle cy="-440" r="24" fill="${WH}"/>`)+`</g>`),
+C("додиком- #додиком",11.04,[0,.4],PK,'pk',lt=>{let o=shadow(0,300,280);for(let k=0;k<3;k++)o+=`<g transform="translate(${(k-1)*220} ${f(-Math.abs(Math.sin(lt*8+k))*30)}) scale(.45)">`+face([YE,PK,CY][k],`<circle cx="-70" cy="-20" r="40" fill="#fff"/><circle cx="70" cy="-20" r="40" fill="#fff"/><circle cx="-60" cy="-10" r="16" fill="#111"/><circle cx="80" cy="-30" r="16" fill="#111"/><path d="M-70 90 Q0 150 70 90" stroke="#2a1a10" stroke-width="14" fill="none"/>`)+`</g>`;return o}),
+];
+const SC=RAW.map((c,k)=>({...c,d:(k<RAW.length-1?RAW[k+1].st:11.82)-c.st}));
+
+/* ===== end scenes ===== */
+const NP={artist:'',title:''};
+const LINES=SC;let acc=0;LINES.forEach(l=>{l.st=acc;acc+=l.d});const TOTAL=acc,FADE=.18;
+function bg(t,i,lt){const L=LINES[i],c=L.glow||'#ff2d6f',P=LINES[i-1];let o=`<rect width="1080" height="1920" fill="${L.light?'#f6eedc':'#0d0710'}"/>`;
+  const g=(col,op)=>`<radialGradient id="g${col.slice(1)}" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${col}" stop-opacity="${L.light?.0:.55}"/><stop offset=".55" stop-color="${col}" stop-opacity="${L.light?0:.16}"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient><ellipse cx="540" cy="820" rx="760" ry="900" fill="url(#g${col.slice(1)})" opacity="${f(op)}"/>`;
+  if(P&&lt<FADE*2)o+=g(P.glow||'#ff2d6f',1-lt/(FADE*2));o+=g(c,clamp(lt/(FADE*2)));
+  if(!L.light)for(let k=0;k<40;k++){const x=hash(k)*1080,y=(hash(k+40)*1920+t*(6+hash(k+80)*10))%1920;o+=`<circle cx="${f(x)}" cy="${f(y)}" r="${f(1+hash(k+9)*1.6)}" fill="#fff" opacity="${f(.12+.25*Math.abs(Math.sin(t+k)))}"/>`}
+  return o}
+function ui(t,i){const L=LINES[i],dark=!L.light,fg=dark?'#fff':'#111',p=clamp(t/TOTAL);let o='';
+  if(NP.artist)o+=T(540,96,`♪ ${NP.artist} · ${NP.title}`,22,{w:700,fill:fg,op:.7});
+  return o}
+const capEl=document.getElementById('cap');let capIdx=-1,capWords=[];
+function buildCap(i){capEl.innerHTML='';capWords=[];let k=-1;const L=LINES[i];
+  L.t.split(' ').forEach(w=>{const m=/^([#+]?)(.*)$/.exec(w);const el=document.createElement('span');el.className='w';
+    if(m[1]){if(m[1]==='#')k++;const c=PLATE[L.pc[Math.min(k,L.pc.length-1)]];const p=document.createElement('span');p.className='p';p.textContent=m[2];p.style.background=c[0];p.style.color=c[1];el.appendChild(p);el.dataset.plate=1}else el.textContent=m[2];
+    el.style.opacity=0;capEl.appendChild(el);capWords.push(el)});
+  let fs=92;capEl.style.fontSize=fs+'px';while(capEl.offsetHeight>320&&fs>56){fs-=4;capEl.style.fontSize=fs+'px'}}
+function lineAt(t){let i=0;for(let j=0;j<LINES.length;j++)if(t>=LINES[j].st)i=j;return i}
+function renderAt(t){const i=lineAt(t),L=LINES[i],lt=t-L.st;
+  if(i!==capIdx){buildCap(i);capIdx=i}
+  document.getElementById('bg').innerHTML=bg(t,i,lt);
+  // object: pop in, slide/blur out at the end
+  const pin=backO(lt/.32),out=clamp((lt-(L.d-.16))/.16),ox=out*-620,bl=out*18+(1-clamp(lt/.15))*10;
+  document.getElementById('obj').innerHTML=`<g transform="translate(${f(540+ox)} 700) scale(${f(pin*(1-out*.2))})" style="filter:blur(${f(bl)}px)" opacity="${f(clamp(lt/.1)*(1-out*.6))}">${L.draw(lt)}</g>`;
+  let sub='';if(L.ru){const ws0=L.ws?L.ws[0]:.12,u=clamp((lt-ws0-.1)/.25),sz=Math.min(60,1900/L.ru.length);sub=`<g opacity="${f(u*(1-out))}" transform="translate(${f(out*-500)} 0)">`+T(540,1110+capEl.offsetHeight+70,L.ru,sz,{w:700,fill:L.light?'#111':'#fff',op:.75})+`</g>`}
+  document.getElementById('ui').innerHTML=ui(t,i)+sub;
+  capEl.style.color=L.light?'#111':'#fff';
+  capEl.style.transform=`translateX(${f(out*-500)}px)`;capEl.style.filter=out>0?`blur(${f(out*14)}px)`:'none';
+  capWords.forEach((w,j)=>{const ws=L.ws?L.ws[j]:.12+.11*j,u=(lt-ws)/.16;if(u<0){w.style.opacity=0;return}
+    const b=backO(u);w.style.opacity=Math.min(1,u*3);w.style.transform=`scale(${f(.6+.4*b)})`;w.style.filter=u<1?`blur(${f((1-clamp(u))*8)}px)`:'none';
+    if(w.dataset.plate){const p=w.firstChild;p.style.clipPath=`inset(0 ${f((1-eo(u))*100)}% 0 0)`}});
+}
+window.TOTAL=TOTAL;window.renderAt=renderAt;window.LINES=LINES;
+document.fonts.ready.then(()=>{renderAt(0);window.READY=true});
+</script></body></html>
